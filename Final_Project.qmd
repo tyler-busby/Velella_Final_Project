@@ -1,0 +1,131 @@
+---
+title: "MSCI350 Final Project"
+author: Tyler Busby
+format: html
+---
+
+## Libraries
+
+```{r}
+library(tidyverse)
+library(dunn.test)
+library(ggimage)
+```
+
+
+## Reading In Data
+
+```{r}
+velella <- read_csv("MSCI350 - Final Project Data.csv") |>
+  janitor::clean_names() |>
+  select(site, velella_count)
+```
+
+
+## Running Preliminary Histogram of Our Data
+
+```{r, fig.width=5.5, fig.height=4}
+velella |>
+  ggplot(aes(x = velella_count, fill = site)) +
+  geom_histogram(boundary = 0, color = "black", binwidth = 25) +
+  facet_wrap(~site) +
+  theme_bw() +
+  scale_y_continuous(trans=scales::pseudo_log_trans(base = 10),
+                     expand = c(0, 0), limits = c(0, 100), breaks = c(0, 12.5, 25, 50, 100)) +
+  scale_x_continuous(expand = c(0, 0), limits = c(0, 840)) +
+  guides(fill = "none") +
+  scale_fill_brewer() +
+  labs(x = "Velella Count",
+       y = "Number of Quadrats") +
+  theme(plot.title = element_text(hjust = 0.5))
+
+ggsave("final-visualizations/prelim_his.png", width = 5.5, height = 4)
+```
+
+
+## Testing ANOVA Assumptions
+
+### Normality
+
+```{r}
+#shapiro.test(velella$velella_count[velella$site == "Lover's Point"])
+
+#shapiro.test(velella$velella_count[velella$site == "San Carlos Beach"])
+
+#shapiro.test(velella$velella_count[velella$site == "Del Monte Beach"])
+
+shapiro.test(velella$velella_count[velella$site == "Marina State Beach"])
+```
+
+Shapiro test failed for Lover's Point, San Carlos Beach, and Del Monte Beach because all of the velella counts were 0. Shapiro test for Marina State Beach determined that there is a signficiant difference between the distribution of data at Marina State Beach and the normal distribution (p = 0.0002, W = 0.9091, alpha = 0.05), indicating that our data is not normally distributed.  
+
+
+### Equal Variance
+
+```{r}
+bartlett.test(velella_count ~ site, data = velella)
+```
+
+The Bartlett test of homogeneity of variances determined that the velella count was signficantly different (p < 0.0001, alpha = 0.05) across our 4 sites, meaning we have violated our assumption of equal variance.  
+
+
+## Running our Tests
+
+### Running Kruskal Wallis Test
+
+```{r}
+kruskal.test(velella_count ~ site, data = velella)
+```
+
+### Running Post-Hoc Dunn Test
+
+```{r}
+dunn.test(x = velella$velella_count, g = velella$site, method = "bh")
+```
+
+
+## Final Boxplot of Our Data
+
+```{r, fig.width=5.5, fig.height=3.7}
+velella |>
+  ggplot(aes(x = site, y = velella_count)) +
+  geom_boxplot(color = "black") +
+  geom_jitter(aes(color = site), alpha = 0.7, width = 0.2) +
+  theme_classic() +
+  guides(color = "none",
+         fill = "none") +
+  labs(y = "Velella Count",
+       x = "Site",
+       title = "Final Boxplot of Velella Count at Each Site") +
+  scale_color_brewer() +
+  theme(plot.title = element_text(hjust = 0.5))
+
+ggsave("final-visualizations/final_boxplot.png", width = 5.5, height = 3.7)
+```
+
+
+```{r, fig.width=8.25, fig.height=5.55}
+# Adding velella image to each datapoint
+velella$image_file <- paste0("raw-images/velella-image-transparent.png")
+
+# Setting jitter
+jitter_pos <- position_jitter(width = 0.25, height = 0, seed = 12)
+
+# Testing a boxplot with velellas as the datapoints
+velella |>
+  ggplot(aes(x = site, y = velella_count)) +
+  geom_image(aes(image = image_file), 
+             position = jitter_pos, size = 0.05) +
+  geom_boxplot(color = "black", fill = NA, linewidth = 1, alpha = 0.5) +
+  theme_classic() +
+  guides(color = "none",
+         fill = "none") +
+  labs(y = "Velella Count",
+       x = "Site",
+       title = "Final Boxplot of Velella Count at Each Site") +
+  scale_color_brewer() +
+  theme(plot.title = element_text(hjust = 0.5, size = 20))
+
+ggsave("final-visualizations/final_boxplot_velella.png", width = 8.25, height = 5.55)
+```
+
